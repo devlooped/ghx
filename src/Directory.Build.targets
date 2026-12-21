@@ -206,6 +206,9 @@
           Condition="'$(SourceControlInformationFeatureSupported)' == 'true' And
                      '$(IsPackable)' == 'true'">
     <PropertyGroup>
+      <!-- devlooped repos publish their docs to https://devlooped.com/[repo] -->
+      <PackageProjectUrl Condition="'$(PackageProjectUrl)' == '' and '$(PublishRepositoryUrl)' == 'true' and
+                                    $([System.Text.RegularExpressions.Regex]::IsMatch('$(RepositoryUrl)', '(?i)^https://github\.com/devlooped/[^/]+/?$'))">$([System.Text.RegularExpressions.Regex]::Replace('$(RepositoryUrl)', '(?i)^https://github\.com/devlooped/(.+?)(\.git)?/?$', 'https://devlooped.com/$1'))</PackageProjectUrl>
       <PackageProjectUrl Condition="'$(PackageProjectUrl)' == '' and '$(PublishRepositoryUrl)' == 'true'">$(RepositoryUrl.Replace('.git', ''))</PackageProjectUrl>
       <PackageDescription>$(Description)</PackageDescription>
       <PackageReleaseNotes Condition="'$(RepositoryUrl)' != '' and Exists('$(MSBuildThisFileDirectory)..\changelog.md')">$(RepositoryUrl.Replace('.git', ''))/blob/main/changelog.md</PackageReleaseNotes>
@@ -221,20 +224,6 @@
     </PropertyGroup>
   </Target>
 
-
-  <!--
-    dotnet pack writes 0644 for every regular file. Unix RID nupkgs must carry
-    +x on gh and the dotnet-gh host or restore/unzip cannot exec them.
-  -->
-  <Target Name="StampUnixExecuteBitsOnNupkg"
-          AfterTargets="Pack"
-          Condition="'$(IsPackable)' == 'true' and '$(RuntimeIdentifier)' != '' and !$(RuntimeIdentifier.Contains('win'))">
-    <ItemGroup>
-      <_UnixExecNupkg Include="@(NuGetPackOutput)" Condition="'%(Extension)' == '.nupkg' and !$([System.String]::Copy('%(Filename)').Contains('.symbols'))" />
-    </ItemGroup>
-    <Error Condition="'@(_UnixExecNupkg)' == ''" Text="Pack produced no nupkg to stamp unix execute bits onto." />
-    <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildThisFileDirectory)GitHub.Cli/unix-exec.ps1&quot; -Nupkg &quot;%(_UnixExecNupkg.Identity)&quot;" />
-  </Target>
 
   <!-- Import before UsingTask because first to declare tasks wins -->
   <Import Project="Directory.targets" Condition="Exists('Directory.targets')"/>
